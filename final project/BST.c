@@ -125,6 +125,7 @@ Car* deletefromBST_Car(BST_Car* tree, char* licenseNumber)
 		return to_return;
 	}
 }
+
 void printBST_Car(tCar* root)
 {
 	if (root != NULL)
@@ -149,15 +150,17 @@ BST_Station* CreateEmptyBST_Station()
 	tree->root_station = NULL;
 	return tree;
 }
+
 int isBST_Station_empty(BST_Station* tree)
 {
-	if (tree->root_station == NULL)
+	if (tree == NULL)
 	{
 		return 1;// is empty
 	}
 	else
 		return 0;//not empty
 }
+
 Station* Create_Station_Leaf(Station* station)
 {
 	Station* new_leaf = (Station*)calloc(1, sizeof(Station));
@@ -166,52 +169,55 @@ Station* Create_Station_Leaf(Station* station)
 		printf("allocation failed! \n");
 		return NULL;
 	}
-	new_leaf->left = new_leaf->right = NULL;
+	new_leaf = station;
 	return new_leaf;
 }
-BST_Station* insartToBST_Station(BST_Station* tree, Station* station)//return the updated tree
+
+Station* insartToBST_Station(Station* tree, Station* station)//return the updated tree
 {
+	
 	if (isBST_Station_empty(tree) == 1)
 	{
-		Station* new_station = Create_Station_Leaf(station);
-		tree->root_station = station;
+		tree = station;
 		return tree;
 	}
 	else
 	{
-		Station* new_station = Create_Station_Leaf(station);
+		
+		Station* temp = Create_Station_Leaf(station);
 
-		//using laxograpic sort meening it compers between the licenses and see if 123......>122...... for example
-		if (strcmp(tree->root_station->id,station->id) > 0)//if cmp > 0  enter the left subtree meaning new_car->nLicense < root->car->nLicense
+		//using laxograpic sort meening it compers between the ids and see if 123 > 122 for example
+		if (tree->id > station->id)//if root id bigger than station id enter the left
 		{
-			if (tree->root_station->left == NULL)//if left subtree empty put new_car in it
+			if (tree->left == NULL)//if left subtree empty put station in it
 			{
-				tree->root_station->left = new_station;
+				tree->left = temp;
 				printf("insartion sucssesfull!\n");
+				return tree;
 
 			}
 			else
 			{
-				insartToBST_Station(tree, new_station);// looking in the left subtree until finds an empty slot to put new_car in
-
+					insartToBST_Station(tree->left, station);// looking in the left subtree until finds an empty slot to put new_station in
 			}
 			return tree;
 
 		}
 
-		else if (strcmp(tree->root_station->id, new_station->id) < 0) //enter right subtree if cmp < 0 
+		else if (tree->id < station->id)  //enter right subtree if root id smaller than station id 
 		{
-			if (tree->root_station->right == NULL)//if root->right empty put car in it
+			if (tree->right == NULL)//if root->right empty put new_station in it
 			{
-				tree->root_station->right = new_station;
+				tree->right = temp;
 				printf("insartion sucssesfull!\n");
+				return tree;
 			}
 			else
 			{
-				insartToBST_Station(tree, new_station);//looking in the right subtree until finds an empty slot to put new_car in
-
+					insartToBST_Station(tree->right, station);//looking in the right subtree until finds an empty slot to put new_station in
 			}
 			return tree;
+			
 		}
 		else
 		{
@@ -220,6 +226,7 @@ BST_Station* insartToBST_Station(BST_Station* tree, Station* station)//return th
 		}
 	}
 }
+
 Station* deletefromBST_Station(BST_Station* tree, char* id)
 {
 	if (isBST_Station_empty(tree) == 1)
@@ -248,6 +255,9 @@ Station* deletefromBST_Station(BST_Station* tree, char* id)
 		return to_return;
 	}
 }
+
+
+
 void printBST_Station(Station* root)
 {
 	if (root != NULL)

@@ -1,16 +1,16 @@
 #include <stdio.h>
 #include "linked_list.h"
 
-PortList* makeEmptyList()
+PortList* createEmptyList()
 {
 	PortList* list =(PortList*) calloc(1, sizeof(PortList));
-	if (list ==NULL)
+	if (list == NULL)
 	{
 		printf("allocation failed!\n");
 		return NULL;
 	}
 
-	list->head = list->tail = NULL;
+	list->head = NULL;
 	return list;
 }
 Port* createNewPort(Port* port)
@@ -29,9 +29,9 @@ Port* createNewPort(Port* port)
 	new_node->next = NULL;
 	return new_node;
 }
-int isListEmpty(PortList* list)
+int isListEmpty(Port* list)
 {
-	if (list->head == NULL && list->tail == NULL)
+	if (list == NULL)
 	{
 		return 1;//is empty
 	}
@@ -40,40 +40,29 @@ int isListEmpty(PortList* list)
 PortList* addtoList(PortList* list, Port* port)
 {
 	Port* new_port = createNewPort(port);
-	if (isListEmpty(list) == 1)
+	if (isListEmpty(list->head) == 1)
 	{
 		list->head = new_port;
-		list->head->next = list->tail;
+		list->head->next = NULL;
 		return list;
 	}
 	else
 	{
+		Port* curr = list->head;
+
 		//the case where the first place after the head is empty.
-		if (list->head->next == NULL)
+		while (curr != NULL)
 		{
-			
-			list->tail = new_port;
-			list->tail->next = NULL;
-			list->head->next = list->tail;
-			return list;
-		}
-		
-		//for the case where the null place is not diractly after head
-		Port* temp = list->head;
-		while (temp != NULL)
-		{
-			if (temp->next == NULL)
+			if (curr->next == NULL)
 			{
-				temp = new_port;
-				temp->next = NULL;
-				list->head = temp;
+				curr->next = new_port;
 				return list;
+				
 			}
-			temp = temp->next;
+			curr = curr->next;
 		}
-		printf("The list is full \n");
-		return list;
 	}
+	
 }
 Port* remove_from_list(PortList* list,Port* port)
 {
@@ -88,44 +77,34 @@ Port* remove_from_list(PortList* list,Port* port)
 		return	NULL;
 	}
 
-	//in case we remove the head
-	if (list->head == port)
-	{
-		curr = list->head;//remambering the head
-		list->head = list->head->next;//updating the head to point to next node to be new head.
-		to_remove = curr;
-		return to_remove;
-	}
-
-	//removing the end of the list
-	if (list->tail == port)
-	{
-		tmp = list->head;
-		while (tmp != NULL)
-		{
-			if (tmp->next == port)
-			{
-				to_remove = tmp->next;
-				list->tail = tmp;
-				return to_remove;
-			}
-			tmp = tmp->next;
-		}
-	}
-
 	//removing a node from the middle
 	curr = list->head;// save the head
 	while (curr != NULL)
 	{
-		if (curr->next == port)
+		if (curr == port)
 		{
-			to_remove = curr->next;//catch the node to remove
-			curr->next = curr->next->next;//ask ran about this and why its an issue 
+			to_remove = curr;//catch the node to remove
+			curr->next = NULL;
 			return to_remove;
 		}
 		curr = curr->next;
 	}
 
+}
+int isportinList(PortList* list, Port* port)
+{
+	if (list->head == NULL)
+	{
+		return 0;
+	}
+	Port* temp = list->head;
+	while (temp != NULL)
+	{
+		if (temp->num == port->num)
+			return 1;
+		else
+			return 0;
+	}
 }
 void  print_list(PortList* list)
 {

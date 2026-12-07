@@ -22,7 +22,7 @@ int isQueueEmpty( const qCar* queue)
 	{
 		return 1;
 	}
-	if (queue->front == NULL)
+	 else if (queue->front == NULL)
 	{
 		return 1;
 	}
@@ -48,13 +48,16 @@ qCar* inQueue(qCar* queue,Car* car)
 
 	if (isQueueEmpty(queue)==1)// enters the car first in line in case q is empty
 	{
+		//we make that the front and rear point to the same element beacuse
+		// we want 
 		queue->front = new_car;
+		queue->rear = new_car;
 		return queue;
 	}
 	else
 	{
-		queue->rear = new_car;
-		queue->front->next = queue->rear;
+		queue->rear->next = new_car;
+		queue->rear = queue->rear->next;
 		return queue;
 	}
 }

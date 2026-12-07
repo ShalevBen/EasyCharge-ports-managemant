@@ -19,7 +19,7 @@ typedef struct Date {
 	int Min;
 }Date;
 
-enum portType { FAST,MID,SLOW };
+ enum portType { FAST,MID,SLOW };
 
 typedef struct Car {
 	char nLicense[9];
@@ -39,17 +39,17 @@ typedef struct Port {
 
 }Port;
   
-typedef struct cord {
+typedef struct Cord {
 	double x;
 	double y;
-}cord;
+}Cord;
 
 typedef struct Station{
 
 	int id;
 	char* name; 
 	int	nPorts;
-	struct cord coordinates;
+	struct Cord coordinates;
 	struct PortList* portsList;
 	int nCars;
 	struct qCar* carQueue;

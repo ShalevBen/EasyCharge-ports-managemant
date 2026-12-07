@@ -22,7 +22,7 @@ typedef struct BST_Station {
 
 	Station* root_station;
 
-}BST_Station;// managing strcture for BST car
+}BST_Station;// managing strcture for BST station
 
 
 //bst for car
@@ -30,7 +30,7 @@ BST_Car* CreateEmptyBST_Car();
 int isBST_Car_empty(tCar* tree);
 tCar* Create_Car_Leaf(Car* car);
 tCar* insartToBST_Car(tCar* tree,Car* car);
-Car* deletefromBST_Car(tCar* tree,char* licenseNumber);
+Car* deletefromBST_Car(BST_Car* tree,char* licenseNumber);
 void printBST_Car(tCar* root);
 
 
@@ -38,7 +38,7 @@ void printBST_Car(tCar* root);
 BST_Station* CreateEmptyBST_Station();
 int isBST_Station_empty(BST_Station* tree);
 Station* Create_Station_Leaf(Station* station);
-BST_Station* insartToBST_Station(BST_Station* tree, Station* station);
+Station* insartToBST_Station(Station* tree, Station* station);
 Station* deletefromBST_Station(BST_Station* tree, char* id);
 void printBST_Station(Station* root);
 
