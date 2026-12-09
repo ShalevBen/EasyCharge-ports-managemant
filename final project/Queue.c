@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include<string.h>
 #include "Queue.h"
 
 
@@ -29,6 +30,20 @@ int isQueueEmpty( const qCar* queue)
 	else
 		return 0;
 		
+}
+int isInQueue(qCar* queue, char* license)
+{
+	// we will look for a car inside the queue.
+	carNode* temp = queue->front;
+	while (temp != NULL)
+	{
+		if (strcmp(temp->car->nLicense,license) == 0)
+			return 1;
+		else
+			temp = temp->next;
+	}
+	//in case we didnt find the requested license plate number.
+	return 0;
 }
 carNode* createNode(Car* car) {
 	carNode* newNode = (carNode*)calloc(1, sizeof(carNode)); //creates a node for the queue
