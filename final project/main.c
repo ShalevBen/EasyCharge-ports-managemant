@@ -8,17 +8,20 @@
 #include "BST.h"
 #include "Queue.h"
 #include "linked_list.h"
-#define ALOC_ERROR "allocation faild!\n"
+
 
 //defenition if an enum.
 typedef enum Type { ID, NAME, DISTANCE }Type;
-
+//definiton of an enum to identify error codes.
+typedef enum ErrorCode { ALOC_ERR, OPEN_FILE_ERR, STATION_SEARCH_ERR, CAR_SEARCH_ERR}ErrorCode;
 //deffinition of pointer to function
 typedef Station* (*searchfuncs)(Station*, void*);
 
-void loadfiles(BST_Station* given_statio_bst, BST_Car* given_car_bst, PortList* given_port_list);
+void loadfiles();
 void updateFiles(BST_Car* given_car_bst, BST_Station* given_station_bst);
 void port2assignCar(Car* given_car, Port* given_port, char** License_array);
+void displayError(ErrorCode code);
+void Menu();
 
 int countLines(FILE* file);
 Car* searchCar(tCar* car_root, int licence_num);
@@ -31,20 +34,12 @@ Station* searchStation(Type searcing_type, BST_Station* given_tree, void* genric
 
 int main()
 {
-	//declaring pointer so the function can load the data into tham.
-	BST_Station* station_bst = CreateEmptyBST_Station();
-	BST_Car* car_bst = CreateEmptyBST_Car();
-	PortList* portList = createEmptyList();
-	loadfiles(station_bst, car_bst, portList);
-	/*Station* temp = SearchStationById(station_bst->root_station, 518);*///working
-	/*Station* temp = SearchStationByName(station_bst->root_station, "Ashdod South");*/ //working
-	Cord test = { 32.08,34.77 };
-	Station* temp = SearchStationByDistance(station_bst->root_station, &test);
-	temp = searchStation(DISTANCE, station_bst, &test);
-	int count = 0;
-	updateFiles(car_bst, station_bst);
+	loadfiles();
+	Menu();
+
 	return 0;
 }
+
 
 
 // countint the amount of lines in the given file.
@@ -141,7 +136,7 @@ Station* SearchStationById(Station* given_tree, void* given_id)
 	}
 	else
 	{
-		printf("We cant find the given_id! \n");
+		printf("We cant find the station! \n");
 		return NULL;
 	}
 
@@ -189,7 +184,7 @@ Station* SearchStationByName(Station* given_tree, void* given_name)
 
 
 
-	printf("We cant find the given_name! \n");
+	printf("We cant find the station! \n");
 	return NULL;
 
 
@@ -334,19 +329,49 @@ Station* searchStation(Type searcing_type, BST_Station* given_tree, void* genric
 	return to_return;
 }
 
-// takes a car and a port and assign tham to each other.
+void displayError(ErrorCode code)
+{
+	typedef enum ErrorCode { ALOC_ERR, OPEN_FILE_ERR, STATION_SEARCH_ERR, CAR_SEARCH_ERR,}ErrorCode;
+
+	switch (code)
+	{
+	case ALOC_ERR:
+		printf("allocation faild!\n");
+		return;
+	case OPEN_FILE_ERR:
+		printf("failed to open file! \n");
+		return;
+	case STATION_SEARCH_ERR:
+		printf("We cant find the given_station! \n");
+		return;
+	case CAR_SEARCH_ERR:
+		printf("cant find the given_car! \n");
+		return;
+	}
+}
+
+// takes a car and a port and assign tham to each other. compare between the array_license and the car Nlicense
 void port2assignCar(Car* given_car, Port* given_port, char** License_array)
 {
-
-	char* temp = License_array;//points to a string.
+	//i need to dereffrance license_array from a ** to a * using a * on the pointer License_array
+	char* temp_license = *(License_array);
+	//we go and allocate the memory with enought bits
+	//to the entire string.
+	//needs a +1 for the \0 terminator for strings.
+	char* to_insert = (char*)malloc((strlen(temp_license) + 1) * sizeof(char));
+	if (to_insert == NULL)
+	{
+		displayError(ALOC_ERR);
+		exit(1);
+	}
+	strcpy(to_insert, temp_license);
 
 	time_t now = time(NULL); // get the time now.
 	struct tm* local = localtime(&now); // convert it to local calendar time
 
-	if (strcmp(given_car->nLicense, temp) == 0)
+	if (strcmp(given_car->nLicense, to_insert) == 0)
 	{
-
-		if (given_car->pPort == NULL)
+		if (given_car->pPort->num == 0)
 		{
 			given_car->pPort = given_port;
 			given_car->inQueue = 0;
@@ -356,37 +381,42 @@ void port2assignCar(Car* given_car, Port* given_port, char** License_array)
 			given_car->pPort->tin.Min = local->tm_min;
 			given_car->pPort->tin.Hour = local->tm_hour;
 			given_car->pPort->tin.Day = local->tm_mday;
-			given_car->pPort->tin.Month = local->tm_mon;
-			given_car->pPort->tin.Year = local->tm_year;
+			given_car->pPort->tin.Month = local->tm_mon + 1;//starts at 0 for january,and decamber is 11 so to correct it i add 1 +1 
+			// the year value here is the amount of years since 1900 to our time, whice means, 2026-1900 = 126, 
+			// and for us to have it be the currect year like 2026 we need to add 1900 to 126 = 2026. next year it wouldbe 127 + 1900 = 2027
+			given_car->pPort->tin.Year = local->tm_year + 1900;
 			return;
 		}
 
-		if (given_port->p2car == NULL)
+		if (strcmp(given_port->p2car->nLicense, "") == 0)
 		{
 			given_port->p2car = given_car;
 			given_port->status = 1;
 			given_port->tin.Min = local->tm_min;
 			given_port->tin.Hour = local->tm_hour;
 			given_port->tin.Day = local->tm_mday;
-			given_port->tin.Month = local->tm_mon;
-			given_port->tin.Year = local->tm_year;
+			given_port->tin.Month = local->tm_mon + 1;
+			given_port->tin.Year = local->tm_year + 1900;
 			return;
 		}
 	}
+
 }
 
 // load the data structure with the data from the given files.
-void loadfiles(BST_Station* given_station_bst, BST_Car* given_car_bst, PortList* given_port_list)
+void loadfiles()
 {
-	//so the order of reading files will be this, station -> port -> car
-	//i need to  figure out the way to handle the depandency bewtween the port and car.
+	
+	BST_Station* given_station_bst = CreateEmptyBST_Station();
+	BST_Car* given_car_bst = CreateEmptyBST_Car();
+	PortList* given_port_list = createEmptyList();
 
 
 	//station
 	FILE* file_station = fopen("Stations.txt", "r");
 	if (file_station == NULL)
 	{
-		printf("failed to open file! \n");
+		displayError(OPEN_FILE_ERR);
 		exit(1);
 	}
 
@@ -399,7 +429,7 @@ void loadfiles(BST_Station* given_station_bst, BST_Car* given_car_bst, PortList*
 	Station* station = (Station*)malloc(sizeof(Station) * (station_count - 1));
 	if (station == NULL)
 	{
-		printf(ALOC_ERROR);
+		displayError(ALOC_ERR);
 		exit(1);
 	}
 
@@ -420,7 +450,7 @@ void loadfiles(BST_Station* given_station_bst, BST_Car* given_car_bst, PortList*
 		// beacuse the size of a pointer is 4 bytes in memory (or 8 depends on the OS 32bit vs 64 bit)
 		if (station[i].name == NULL)
 		{
-			printf(ALOC_ERROR);
+			displayError(ALOC_ERR);
 			exit(1);
 
 		}
@@ -440,7 +470,7 @@ void loadfiles(BST_Station* given_station_bst, BST_Car* given_car_bst, PortList*
 		station[i].portsList = (PortList*)malloc(sizeof(PortList));
 		if (station[i].portsList == NULL)
 		{
-			printf(ALOC_ERROR);
+			displayError(ALOC_ERR);
 			exit(1);
 		}
 		station[i].portsList = createEmptyList();//creates a list and insart it
@@ -456,7 +486,7 @@ void loadfiles(BST_Station* given_station_bst, BST_Car* given_car_bst, PortList*
 	FILE* file_port = fopen("Ports.txt", "r");
 	if (file_port == NULL)
 	{
-		printf("failed to open file! \n");
+		displayError(OPEN_FILE_ERR);
 		exit(1);
 	}
 
@@ -468,7 +498,7 @@ void loadfiles(BST_Station* given_station_bst, BST_Car* given_car_bst, PortList*
 	Port* port = (Port*)malloc(sizeof(Port) * (port_count - 1));
 	if (port == NULL)
 	{
-		printf(ALOC_ERROR);
+		displayError(ALOC_ERR);
 		exit(1);
 	}
 	//an array of strings size 9 chars each, its a an array of pointers.
@@ -479,14 +509,14 @@ void loadfiles(BST_Station* given_station_bst, BST_Car* given_car_bst, PortList*
 	char** port_p2car_license = (char*)malloc((port_count - 1) * sizeof(char*));
 	if (port_p2car_license == NULL)
 	{
-		printf(ALOC_ERROR);
+		displayError(ALOC_ERR);
 		exit(1);
 	}
 
 	int* port_stationIDs = (int*)calloc((port_count - 1), sizeof(int));
 	if (port_stationIDs == NULL)
 	{
-		printf(ALOC_ERROR);
+		displayError(ALOC_ERR);
 		exit(1);
 	}
 
@@ -534,10 +564,10 @@ void loadfiles(BST_Station* given_station_bst, BST_Car* given_car_bst, PortList*
 		port[i].tin.Min = atoi(token);
 
 		token = strtok(NULL, "\n");
-		port[i].p2car = (Car*)malloc(sizeof(Car));
+		port[i].p2car = (Car*)calloc(1, sizeof(Car));
 		if (port[i].p2car == NULL)
 		{
-			printf(ALOC_ERROR);
+			displayError(ALOC_ERR);
 			exit(1);
 		}
 		//in here we allocate memoery for each of the strings beacuse we used a ** whice is an array of pointers
@@ -546,7 +576,7 @@ void loadfiles(BST_Station* given_station_bst, BST_Car* given_car_bst, PortList*
 		port_p2car_license[i] = (char*)malloc(9 * sizeof(char));
 		if (port_p2car_license[i] == NULL)
 		{
-			printf(ALOC_ERROR);
+			displayError(ALOC_ERR);
 			exit(1);
 		}
 		//storing the licence numbers in order of first car need to have the first port in port[i],
@@ -560,7 +590,7 @@ void loadfiles(BST_Station* given_station_bst, BST_Car* given_car_bst, PortList*
 	FILE* file_car = fopen("Cars.txt", "r");
 	if (file_car == NULL)
 	{
-		printf("failed to open file\n");
+		displayError(OPEN_FILE_ERR);
 		exit(1);
 	}
 
@@ -573,7 +603,7 @@ void loadfiles(BST_Station* given_station_bst, BST_Car* given_car_bst, PortList*
 	Car* car = (Car*)malloc(sizeof(Car) * (car_count - 1));
 	if (car == NULL)
 	{
-		printf(ALOC_ERROR);
+		displayError(ALOC_ERR);
 		exit(1);
 	}
 
@@ -581,7 +611,7 @@ void loadfiles(BST_Station* given_station_bst, BST_Car* given_car_bst, PortList*
 	int* car_stationIDs = (int*)calloc((car_count - 1), sizeof(int));
 	if (car_stationIDs == NULL)
 	{
-		printf(ALOC_ERROR);
+		displayError(ALOC_ERR);
 		exit(1);
 	}
 
@@ -622,7 +652,7 @@ void loadfiles(BST_Station* given_station_bst, BST_Car* given_car_bst, PortList*
 		car[i].pPort = (Port*)calloc(1, sizeof(Port));
 		if (car[i].pPort == NULL)
 		{
-			printf(ALOC_ERROR);
+			displayError(ALOC_ERR);
 			exit(1);
 		}
 		car[i].pPort->num = atoi(token);
@@ -664,7 +694,6 @@ void loadfiles(BST_Station* given_station_bst, BST_Car* given_car_bst, PortList*
 		{
 			port[i].p2car = NULL;
 			given_port_list = addtoList(given_port_list, &port[i]);
-			i++;
 			continue;
 		}
 
@@ -672,8 +701,8 @@ void loadfiles(BST_Station* given_station_bst, BST_Car* given_car_bst, PortList*
 	}
 
 
-// using the station ids in the port file to attatch each port to the right 
-// station it is assosiated with
+	// using the station ids in the port file to attatch each port to the right 
+	// station it is assosiated with
 	for (int p = 0; p < port_count - 1; p++)
 	{
 		for (int s = 0; s < station_count - 1; s++)
@@ -688,8 +717,8 @@ void loadfiles(BST_Station* given_station_bst, BST_Car* given_car_bst, PortList*
 			}
 		}
 	}
-// using the station ids in the car file to attatch each car to the right 
-// station it is assosiated with
+	// using the station ids in the car file to attatch each car to the right 
+	// station it is assosiated with
 	for (int c = 0; c < car_count - 1; c++)
 	{
 		for (int s = 0; s < station_count - 1; s++)
@@ -717,10 +746,10 @@ void updateFiles(BST_Car* given_car_bst, BST_Station* given_station_bst)
 {
 	// whan we open with r+ make sure to understand that the content of the file
 	//dosent get deleted.
-	FILE* stations_file = fopen("Stations_test.txt", "w+");
+	FILE* stations_file = fopen("Stations.txt", "w+");
 	if (stations_file == NULL)
 	{
-		printf("failed to open file\n");
+		displayError(OPEN_FILE_ERR);
 		exit(1);
 	}
 
@@ -733,7 +762,7 @@ void updateFiles(BST_Car* given_car_bst, BST_Station* given_station_bst)
 	// current file, i need also to treverse the tree and count how many nodes it has at the moment
 	// after that ill use a while loop and ll fpritf its data to the file.
 	// ill need this line: ID,StationName,NumOfPorts,CoordX,CoordY
-	Station* temp_station = given_station_bst->root_station;
+	Station* curr_station = given_station_bst->root_station;
 	int flag = 1;
 	fprintf(stations_file, "ID,StationName,NumOfPorts,CoordX,CoordY \n");
 
@@ -741,39 +770,39 @@ void updateFiles(BST_Car* given_car_bst, BST_Station* given_station_bst)
 	{
 		// ive formeted the print to be like this: ID,StationName,NumOfPorts,CoordX,CoordY
 		fprintf(stations_file, "%d,%s,%d,%.2f,%.2f \n"
-			, temp_station->id, temp_station->name, temp_station->nPorts, temp_station->coordinates.x, temp_station->coordinates.y);
-		if (temp_station->left != NULL)
+			, curr_station->id, curr_station->name, curr_station->nPorts, curr_station->coordinates.x, curr_station->coordinates.y);
+		if (curr_station->left != NULL)
 		{
-			temp_station = temp_station->left;
+			curr_station = curr_station->left;
 			continue;
 		}
 
-		if (temp_station->right != NULL)
+		if (curr_station->right != NULL)
 		{
-			temp_station = temp_station->right;
+			curr_station = curr_station->right;
 			continue;
 		}
 		flag = 0;
 	}
 
 
-	FILE* port_file = fopen("Ports_test.txt", "w+");
+	FILE* port_file = fopen("Ports.txt", "w+");
 	if (port_file == NULL)
 	{
-		printf("failed to open file\n");
+		displayError(OPEN_FILE_ERR);
 		exit(1); // exit(1) says to the OS something went wrong.
 	}
 	//this is the first line in the file.
 	fprintf(port_file, "StationID,PortNumber,PortType,Status,Year,Month,Day,Hour,Min,CarLicense \n");
 
-	temp_station = given_station_bst->root_station;
-	Port* temp_port = temp_station->portsList->head;
+	curr_station = given_station_bst->root_station;
+	Port* temp_port = curr_station->portsList->head;
 	flag = 1;
 	while (flag != 0)
 	{
 		if (temp_port != NULL)
 		{
-			fprintf(port_file, "%d,%d,", temp_station->id, temp_port->num);
+			fprintf(port_file, "%d,%d,", curr_station->id, temp_port->num);
 			if (temp_port->portType == FAST)
 				fprintf(port_file, "FAST");
 			else if (temp_port->portType == MID)
@@ -792,17 +821,17 @@ void updateFiles(BST_Car* given_car_bst, BST_Station* given_station_bst)
 			temp_port = temp_port->next;
 			continue;
 		}
-		if (temp_station->left != NULL)
+		if (curr_station->left != NULL)
 		{
-			temp_station = temp_station->left;
-			temp_port = temp_station->portsList->head;
+			curr_station = curr_station->left;
+			temp_port = curr_station->portsList->head;
 			continue;
 		}
 
-		if (temp_station->right != NULL)
+		if (curr_station->right != NULL)
 		{
-			temp_station = temp_station->right;
-			temp_port = temp_station->portsList->head;
+			curr_station = curr_station->right;
+			temp_port = curr_station->portsList->head;
 			continue;
 		}
 		flag = 0;
@@ -811,24 +840,36 @@ void updateFiles(BST_Car* given_car_bst, BST_Station* given_station_bst)
 
 
 
-	FILE* car_file = fopen("Cars_test.txt", "w+");
+	FILE* car_file = fopen("Cars.txt", "w+");
 	if (car_file == NULL)
 	{
-		printf("failed to open file\n");
+		displayError(OPEN_FILE_ERR);
 		exit(1); // exit(1) says to the OS something went wrong.
 	}
 
-	// need to update the temp_station to point back to the first station in the tree. 
-	temp_station = given_station_bst->root_station;
+	//this is the first line in the file.
+	fprintf(car_file, "License,PortType,TotalPayed,StationID,PortNumber,InQueue\n");
+
+	// need to update the curr_station to point back to the first station in the tree. 
+	curr_station = given_station_bst->root_station;
 	tCar* curr_car = given_car_bst->car_root;
 	tCar* previous_car = curr_car;
+	Station* previous_station = NULL;
 	flag = 1;
 
+	// for the station tree i used a reguller in order travarsle and for the car tree i used morris travarsel. 
 	while (curr_car != NULL)
 	{
-		while (flag != 0)
+		while (curr_station != NULL)
 		{
-			if (isInQueue(temp_station->carQueue, curr_car->car->nLicense))
+
+			if (curr_station->left != NULL)
+			{
+				curr_station = curr_station->left;
+				continue;
+			}
+
+			if (isInQueue(curr_station->carQueue, curr_car->car->nLicense))
 			{
 				fprintf(car_file, "%s,", curr_car->car->nLicense);
 				if (curr_car->car->portType == FAST)
@@ -838,54 +879,93 @@ void updateFiles(BST_Car* given_car_bst, BST_Station* given_station_bst)
 				else
 					fprintf(car_file, "SLOW,");
 				fprintf(car_file, "%.2f,", curr_car->car->TotalPayed);
-				fprintf(car_file, "%d,", temp_station->id);
+				fprintf(car_file, "%d,", curr_station->id);
 				if (curr_car->car->pPort != NULL)
 				{
 					fprintf(car_file, "%d,%d\n"
 						, curr_car->car->pPort->num, curr_car->car->inQueue);
-					flag = 0;
-					temp_station = given_station_bst->root_station;
+					curr_station = given_station_bst->root_station;
 					break;
 				}
 				fprintf(car_file, "0,%d\n", curr_car->car->inQueue);
-				flag = 0;
-				temp_station = given_station_bst->root_station;
+				curr_station = given_station_bst->root_station;
 				break;
 			}
-			if (temp_station->left != NULL)
+
+			if (curr_station->right != NULL)
 			{
-				temp_station = temp_station->left;
+				curr_station = curr_station->right;
 				continue;
 			}
-			if (temp_station->right != NULL)
-			{
-				temp_station = temp_station->right;
-				continue;
-			}
-			flag = 0;
-			temp_station = given_station_bst->root_station;
-				
+			fprintf(car_file, "%s,", curr_car->car->nLicense);
+			if (curr_car->car->portType == FAST)
+				fprintf(car_file, "FAST,");
+			else if (curr_car->car->portType == MID)
+				fprintf(car_file, "MID,");
+			else
+				fprintf(car_file, "SLOW,");
+			fprintf(car_file, "%.2f,", curr_car->car->TotalPayed);
+			fprintf(car_file, "0,0,0\n");
+			break;
 		}
+		// we will now restart the station pointer.
+		curr_station = given_station_bst->root_station;
 
-		if (curr_car->left != NULL)
-		{
-			curr_car = curr_car->left;
-			flag = 1;
-			continue;
-		}
 
-		if (curr_car->right != NULL)
+		//for the car bst we will use the morris travarsel
+		if (curr_car->left == NULL)
 		{
 			curr_car = curr_car->right;
-			flag = 1;
-			continue;
 		}
-		
-		curr_car = previous_car
+		else
+		{
+			previous_car = curr_car->left;
+			while (previous_car->right != NULL && previous_car->right != curr_car)
+			{
+				previous_car = previous_car->right;
+			}
+
+			if (previous_car->right == NULL)
+			{
+				previous_car->right = curr_car;
+				curr_car = curr_car->left;
+			}
+			else
+			{
+				previous_car->right = NULL;
+				curr_car = curr_car->right;
+			}
+		}
+
 
 	}
 
 	fclose(stations_file);
 	fclose(port_file);
 	fclose(car_file);
+
+
 }
+
+//just a  function that prints the menu
+void Menu()
+{
+	printf("\n========= Menu =========\n"
+		"\n1.Locate nearest station\n"
+		"2.Charge car\n"
+		"3.Check car status\n"
+		"4.Stop charge\n"
+		"5.Display all stations\n"
+		"6.Display cars at station\n"
+		"7.Report of stations' statistics\n"
+		"8.Display Top customers\n"
+		"9.Add new port\n"
+		"10.Realese Charging Ports\n"
+		"11.Remove out of order ports\n"
+		"12.Remove customer\n"
+		"13.Close station\n"
+		"0.Exit System\n"
+		"Enter your choice: ");
+}
+
+
