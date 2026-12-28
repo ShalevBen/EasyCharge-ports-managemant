@@ -4,6 +4,7 @@
 #include <string.h>
 #include <time.h>
 #include <math.h>
+#include <ctype.h>
 #include "Structs.h"
 #include "BST.h"
 #include "Queue.h"
@@ -13,18 +14,22 @@
 //defenition if an enum.
 typedef enum Type { ID, NAME, DISTANCE }Type;
 //definiton of an enum to identify error codes.
-typedef enum ErrorCode { ALOC_ERR, OPEN_FILE_ERR, STATION_SEARCH_ERR, CAR_SEARCH_ERR}ErrorCode;
+typedef enum ErrorCode { ALOC_ERR, OPEN_FILE_ERR, STATION_SEARCH_ERR, CAR_SEARCH_ERR, USER_INPUT_ERROR }ErrorCode;
 //deffinition of pointer to function
 typedef Station* (*searchfuncs)(Station*, void*);
 
-void loadfiles();
+
+void loadfiles(BST_Station* given_station_bst, BST_Car* given_car_bst, PortList* given_port_list);
 void updateFiles(BST_Car* given_car_bst, BST_Station* given_station_bst);
-void port2assignCar(Car* given_car, Port* given_port, char** License_array);
+void assignCar2port(Car* given_car, Port* given_port);
 void displayError(ErrorCode code);
 void Menu();
+void LocNearSt(BST_Station* root);
+void Chargecar(BST_Station* root_station, BST_Car* root_car);
 
 int countLines(FILE* file);
-Car* searchCar(tCar* car_root, int licence_num);
+Car* searchCar(tCar* car_root, char* licence_num);
+
 
 Station* SearchStationById(Station* given_tree, void* given_id);
 Station* SearchStationByName(Station* given_tree, void* given_name);
@@ -34,8 +39,17 @@ Station* searchStation(Type searcing_type, BST_Station* given_tree, void* genric
 
 int main()
 {
-	loadfiles();
+	BST_Station* given_station_bst = CreateEmptyBST_Station();
+	BST_Car* given_car_bst = CreateEmptyBST_Car();
+	PortList* given_port_list = createEmptyList();
+	loadfiles(given_station_bst, given_car_bst, given_port_list);
 	Menu();
+	int choice = 0;
+	/*scanf("%d", &choice);*/
+	// need to implement the functions for the menu and than
+	// go and put it in a pointer to function array.
+	Chargecar(given_station_bst, given_car_bst);
+
 
 	return 0;
 }
@@ -55,7 +69,7 @@ int countLines(FILE* file)
 }
 
 // will search a car in a car_bst
-Car* searchCar(tCar* car_root, char licence_num[])
+Car* searchCar(tCar* car_root, char* licence_num)
 {
 
 
@@ -116,7 +130,7 @@ Station* SearchStationById(Station* given_tree, void* given_id)
 		}
 		else
 		{
-			return SearchStationById(given_tree->right, temp_id);
+			return SearchStationById(given_tree->right, given_id);
 		}
 		return given_tree;
 	}
@@ -130,7 +144,7 @@ Station* SearchStationById(Station* given_tree, void* given_id)
 		}
 		else
 		{
-			return SearchStationById(given_tree->left, temp_id);
+			return SearchStationById(given_tree->left, given_id);
 		}
 		return given_tree;
 	}
@@ -146,13 +160,17 @@ Station* SearchStationById(Station* given_tree, void* given_id)
 // search a station with a given name
 Station* SearchStationByName(Station* given_tree, void* given_name)
 {
-	char* temp_name = *(char*)(given_name);
+	char* temp_name = (char*)(given_name);
 
-	if (strcmp(given_tree->name, temp_name) == 0)
+	if (given_tree != NULL)
 	{
-		return given_tree;
+		if (strcmp(given_tree->name, temp_name) == 0)
+		{
+			return given_tree;
 
+		}
 	}
+
 
 
 
@@ -165,7 +183,7 @@ Station* SearchStationByName(Station* given_tree, void* given_name)
 	}
 	else
 	{
-		return SearchStationByName(given_tree->right, temp_name);
+		return SearchStationByName(given_tree->right, given_name);
 	}
 	return given_tree;
 
@@ -178,7 +196,7 @@ Station* SearchStationByName(Station* given_tree, void* given_name)
 	}
 	else
 	{
-		return SearchStationByName(given_tree->left, temp_name);
+		return SearchStationByName(given_tree->left, given_name);
 	}
 	return given_tree;
 
@@ -249,9 +267,6 @@ Station* SearchStationByDistance(Station* given_tree, void* given_cords)
 			else
 				return given_tree;
 		}
-
-
-
 	}
 
 	else if (given_tree->right != NULL)
@@ -302,7 +317,6 @@ Station* SearchStationByDistance(Station* given_tree, void* given_cords)
 		}
 	}
 	return given_tree;
-
 }
 
 /*this function will use an array of function pointers
@@ -310,20 +324,19 @@ it will allow searching by name/id/disatance between the displacement of the
 user to the station, the implementation will be used with a array of functions*/
 Station* searchStation(Type searcing_type, BST_Station* given_tree, void* genric)
 {
-	searchfuncs func_arr[3] = { SearchStationByDistance,SearchStationById,SearchStationByName };
+	searchfuncs func_arr[3] = { SearchStationById,SearchStationByName,SearchStationByDistance };
 	Station* to_return = NULL;
 
 	switch (searcing_type)
 	{
 	case ID:
-		to_return = func_arr[1](given_tree->root_station, genric);
-
+		to_return = func_arr[0](given_tree->root_station, genric);
 		break;
 	case NAME:
-		to_return = func_arr[2](given_tree->root_station, genric);
+		to_return = func_arr[1](given_tree->root_station, genric);
 		break;
 	case DISTANCE:
-		to_return = func_arr[0](given_tree->root_station, genric);
+		to_return = func_arr[2](given_tree->root_station, genric);
 		break;
 	};
 	return to_return;
@@ -331,7 +344,7 @@ Station* searchStation(Type searcing_type, BST_Station* given_tree, void* genric
 
 void displayError(ErrorCode code)
 {
-	typedef enum ErrorCode { ALOC_ERR, OPEN_FILE_ERR, STATION_SEARCH_ERR, CAR_SEARCH_ERR,}ErrorCode;
+
 
 	switch (code)
 	{
@@ -347,69 +360,56 @@ void displayError(ErrorCode code)
 	case CAR_SEARCH_ERR:
 		printf("cant find the given_car! \n");
 		return;
+	case USER_INPUT_ERROR:
+		printf("user delivered invalid data!\n");
+		return;
 	}
 }
 
 // takes a car and a port and assign tham to each other. compare between the array_license and the car Nlicense
-void port2assignCar(Car* given_car, Port* given_port, char** License_array)
+void assignCar2port(Car* given_car, Port* given_port)
 {
-	//i need to dereffrance license_array from a ** to a * using a * on the pointer License_array
-	char* temp_license = *(License_array);
-	//we go and allocate the memory with enought bits
-	//to the entire string.
-	//needs a +1 for the \0 terminator for strings.
-	char* to_insert = (char*)malloc((strlen(temp_license) + 1) * sizeof(char));
-	if (to_insert == NULL)
-	{
-		displayError(ALOC_ERR);
-		exit(1);
-	}
-	strcpy(to_insert, temp_license);
 
 	time_t now = time(NULL); // get the time now.
 	struct tm* local = localtime(&now); // convert it to local calendar time
 
-	if (strcmp(given_car->nLicense, to_insert) == 0)
-	{
-		if (given_car->pPort->num == 0)
-		{
-			given_car->pPort = given_port;
-			given_car->inQueue = 0;
-			given_car->pPort->status = 1;
-			//using time.h lib to gatch the current time and apply it to the 
-			// time variables
-			given_car->pPort->tin.Min = local->tm_min;
-			given_car->pPort->tin.Hour = local->tm_hour;
-			given_car->pPort->tin.Day = local->tm_mday;
-			given_car->pPort->tin.Month = local->tm_mon + 1;//starts at 0 for january,and decamber is 11 so to correct it i add 1 +1 
-			// the year value here is the amount of years since 1900 to our time, whice means, 2026-1900 = 126, 
-			// and for us to have it be the currect year like 2026 we need to add 1900 to 126 = 2026. next year it wouldbe 127 + 1900 = 2027
-			given_car->pPort->tin.Year = local->tm_year + 1900;
-			return;
-		}
 
-		if (strcmp(given_port->p2car->nLicense, "") == 0)
-		{
-			given_port->p2car = given_car;
-			given_port->status = 1;
-			given_port->tin.Min = local->tm_min;
-			given_port->tin.Hour = local->tm_hour;
-			given_port->tin.Day = local->tm_mday;
-			given_port->tin.Month = local->tm_mon + 1;
-			given_port->tin.Year = local->tm_year + 1900;
-			return;
-		}
+	if (given_car->pPort->num == 0)
+	{
+		given_car->pPort = given_port;
+		given_car->inQueue = 0;
+		given_car->pPort->status = 1;
+		//using time.h lib to gatch the current time and apply it to the 
+		// time variables
+		given_car->pPort->tin.Min = local->tm_min;
+		given_car->pPort->tin.Hour = local->tm_hour;
+		given_car->pPort->tin.Day = local->tm_mday;
+		given_car->pPort->tin.Month = local->tm_mon + 1;//starts at 0 for january,and decamber is 11 so to correct it i add 1 +1 
+		// the year value here is the amount of years since 1900 to our time, whice means, 2026-1900 = 126, 
+		// and for us to have it be the currect year like 2026 we need to add 1900 to 126 = 2026. next year it wouldbe 127 + 1900 = 2027
+		given_car->pPort->tin.Year = local->tm_year + 1900;
+		return;
 	}
 
+	else if (strcmp(given_port->p2car->nLicense, "") == 0)
+	{
+		given_port->p2car = given_car;
+		given_port->status = 1;
+		given_port->tin.Min = local->tm_min;
+		given_port->tin.Hour = local->tm_hour;
+		given_port->tin.Day = local->tm_mday;
+		given_port->tin.Month = local->tm_mon + 1;
+		given_port->tin.Year = local->tm_year + 1900;
+		return;
+	}
+
+	else
+		return;
 }
 
 // load the data structure with the data from the given files.
-void loadfiles()
+void loadfiles(BST_Station* given_station_bst, BST_Car* given_car_bst, PortList* given_port_list)
 {
-	
-	BST_Station* given_station_bst = CreateEmptyBST_Station();
-	BST_Car* given_car_bst = CreateEmptyBST_Car();
-	PortList* given_port_list = createEmptyList();
 
 
 	//station
@@ -671,9 +671,13 @@ void loadfiles()
 	for (int i = 0; i < car_count - 1; i++)
 	{
 		for (int j = 0; j < port_count - 1; j++)
-		{												// make sure to understand this is an element 
-														// in the array whice is a pointer (string), and not the array iteslf.
-			port2assignCar(&car[i], &port[j], &port_p2car_license[j]);
+		{	// make sure to understand this is an element 
+			// in the array whice is a pointer (string), and not the array iteslf.
+			if (strcmp(car[i].nLicense, port_p2car_license[j]) == 0)
+			{
+				assignCar2port(&car[i], &port[j]);
+
+			}
 		}
 	}// while i test i see in the file Cars_test.txt a repetting car and reppiting 
 	// data, i suspect its comming from this func. 
@@ -965,7 +969,391 @@ void Menu()
 		"12.Remove customer\n"
 		"13.Close station\n"
 		"0.Exit System\n"
-		"Enter your choice: ");
+		"Enter your choice: \n");
+}
+//use search station by distance. will ask the user for x y cords and will find the
+//closest statio, and will print the deatiles of the station.
+void LocNearSt(BST_Station* root)
+{
+	Cord temp = { 0.0,0.0 };
+	printf("Enter curr location cords: ");
+	// this way we validate the input we get from the user for the cords
+	if (scanf("%.2lf,%.2lf", &temp.x, &temp.y) != 2)
+	{
+		printf("User didnt give the right formet for the cords! \n");
+		exit(1);
+	}
+	Station* temp_station = SearchStationByDistance(root, &temp);
+	float distance = sqrtf(pow((temp.y - temp_station->coordinates.y), 2) + pow((temp.x - temp_station->coordinates.x), 2));
+	Port* temp_port = temp_station->portsList->head;
+	PortList* temp_list = createEmptyList();
+	carNode* temp_Car = temp_station->carQueue->front;
+	int active_ports = 1; //we start from 1 beacuse we are pointing to the first of every port in the list
+	int taken_ports = 1;
+	int cars_inline = 1;
+	while (temp_port != NULL)
+	{
+		if (temp_port->status == 2)
+		{
+			active_ports++;
+			addtoList(temp_list, temp_port);
+			temp_port->next;
+		}
+		else if (temp_port->portType == 1)
+		{
+			taken_ports++;
+			addtoList(temp_list, temp_port);
+			temp_port->next;
+		}
+	}
+	while (temp_Car != NULL)
+	{
+		cars_inline++;
+		temp_Car = temp_Car->next;
+	}
+
+	printf("the id of the station: %d\n"
+		"the name of the station: % s\n"
+		"the distance from the sation: %lf \n"
+		"amount of active ports: %d\n"
+		, temp_station->id, temp_station->name, distance, active_ports);
+	printf("the type of ports:\n");
+	temp_port = temp_list->head;
+	while (temp_port != NULL)
+	{
+		if (temp_port->portType == FAST)
+			printf("FAST,");
+		else if (temp_port->portType == MID)
+			printf("MID,");
+		else
+			printf("SLOW,");
+		temp_port = temp_port->next;
+	}
+	printf("amount of taken ports at the moment: %d\n", taken_ports);
+	printf("amount of cars in line: %d\n", cars_inline);
 }
 
+//the func will take car numbers and id of the station and 
+void Chargecar(BST_Station* root_station, BST_Car* root_car)
+{
+	char temp_buffer[256];
+	char temp_license_number[9] = "";// will host the license, 8 numbers and 1 more for \0
+	char ch;
+	char car_number[9];
+	char car_type[4];
+	double car_payment = 0.0;
+	int err = 0;
+	char c;
+	int flag = 1;
+	int i = 0;
+	int no_alpha = 0;
+	printf("Enter the License number for the requested car: \n");
+	fgets(temp_buffer, sizeof(temp_buffer), stdin);
+	strcpy(temp_license_number, temp_buffer);
 
+	// will validate the number_license 
+	while (flag == 1)
+	{
+		// we chack to see if there is a letter inside the number_license.
+		if (isalpha(temp_license_number[i])) // using a func from the ctype lib
+		{
+			displayError(USER_INPUT_ERROR);
+			printf("try again\nEnter the License number for the requested car: \n");
+			while ((ch = getchar()) != '\n' && ch != EOF) {}// clearing the buffer.
+			fgets(temp_license_number, sizeof(temp_license_number), stdin);
+			temp_license_number[strcspn(temp_license_number, "\n")] = 0; // we reset the \n that we get from the user pressing enter.
+			i++;
+			continue;
+		}
+		else
+			no_alpha = 1;
+
+		if (i == strlen(temp_license_number) && no_alpha == 1)
+		{
+			//we can break out of the loop cause the string is ok and have no letters in it
+
+			flag = 0;
+		}
+	}
+	// clear the buffer beacuse we need to clear it if we dont go into ^ loop.
+	while ((ch = getchar()) != '\n' && ch != EOF) {}
+
+
+	Car* temp_car = searchCar(root_car->car_root, temp_license_number);
+	if (temp_car == NULL)
+	{
+		// we will need to check the user input efficiently.
+		printf("Beacuse the car is not in the car_BST\n"
+			"we will now create the car and get it into the car_BST.\n");
+		temp_car = (Car*)malloc(sizeof(Car));
+		if (temp_car == NULL)
+		{
+			displayError(ALOC_ERR);
+			exit(1);
+		}
+
+		printf("Enter the Number License for the car: \n");
+		fgets(temp_buffer, sizeof(temp_buffer), stdin);
+		strcpy(car_number, temp_buffer);
+
+		//validate the licencse number
+		flag = 1;
+		i = 0;
+		no_alpha = 0;
+		while (flag == 1)
+		{
+			if (isalpha(car_number[i]))
+			{
+				displayError(USER_INPUT_ERROR);
+				printf("try again\nEnter the License number for the requested car: \n");
+				while ((ch = getchar()) != '\n' && ch != EOF) {}// clearing the buffer.
+				fgets(temp_buffer, sizeof(temp_buffer), stdin);
+				strcpy(temp_license_number, temp_buffer);
+				temp_license_number[strcspn(temp_license_number, "\n")] = 0; // we reset the \n that we get from the user pressing enter.
+				i++;
+				continue;
+			}
+			else
+				no_alpha = 1;
+
+			if (i == strlen(temp_license_number) && no_alpha == 1)
+			{
+				//we can break out of the loop cause the string is ok and have no letters in it
+
+				flag = 0;
+			}
+
+		}
+
+		printf("Enter the port type for the car: FAST/MID/SLOW\n");
+		fgets(temp_buffer, sizeof(temp_buffer), stdin);
+		strcpy(car_type, temp_buffer);
+
+
+		if (strcmp(car_type, "FAST") == 0)
+		{
+			temp_car->portType = FAST;
+		}
+		else if (strcmp(car_type, "MID") == 0)
+		{
+			temp_car->portType = MID;
+		}
+		else if (strcmp(car_type, "SLOW"))
+		{
+			temp_car->portType = SLOW;
+		}
+		else
+		{
+			displayError(USER_INPUT_ERROR);
+			printf("try again\nEnter the License number for the requested car: \n");
+			while ((ch = getchar()) != '\n' && ch != EOF) {}// clearing the buffer.
+			fgets(temp_license_number, sizeof(temp_license_number), stdin);
+			temp_license_number[strcspn(temp_license_number, "\n")] = 0; // we reset the \n that we get from the user pressing enter.
+		}
+
+		printf("Enter the amount the that was payed: \n");
+		fgets(temp_buffer, sizeof(temp_buffer), stdin);
+		car_payment = stod(temp_buffer);//converts to a double from string
+		
+
+		temp_car->pPort = (Port*)malloc(sizeof(Port));
+		if (temp_car->pPort == NULL)
+		{
+			displayError(ALOC_ERR);
+			exit(1);
+		}
+		temp_car->pPort = NULL;
+		temp_car->inQueue = 1;
+	}
+
+	int temp_id_station = 0;
+	int choice = 0;
+	// need to take in the station id or the station name.
+	// ill give the user the choice for the identification of the station.
+	// remamber thet fgets is for strings
+
+
+	flag = 1;
+	while (flag != 0)
+	{
+		printf("Which way you want to identify the station?: 0 - id , 1 - name\n");
+		if (scanf("%d", &choice) != 1)
+		{
+			displayError(USER_INPUT_ERROR);
+			return;
+		}
+		while ((ch = getchar()) != '\n' && ch != EOF) {} // cleared the buffer
+		switch (choice)
+		{
+		case 0:
+			printf("Which station you want to search for by id: \n");
+			while (scanf("%3d", &temp_id_station) != 1)//chaking if the user provided valid input.
+			{
+				displayError(USER_INPUT_ERROR);
+				while ((ch = getchar()) != '\n' && ch != EOF) {}// clearing the buffer.
+				printf("Which station you want to search for by id: \n");
+			}
+			while ((ch = getchar()) != '\n' && ch != EOF) {} // cleared the buffer.
+
+			Station* temp_station = searchStation(ID, root_station, &temp_id_station);
+			if (temp_station == NULL)
+			{
+				displayError(STATION_SEARCH_ERR);
+				return;
+			}
+
+			Port* temp_port = temp_station->portsList->head;
+			while (temp_port != NULL)
+			{
+				if (temp_port->portType == temp_car->portType && temp_port->status == 2)
+				{
+					assignCar2port(temp_car, temp_port);
+					return;
+				}
+				temp_port = temp_port->next;
+			}
+			printf("Couldnt find a corresponding port to the requested car,"
+				"queue the car back in line! \n");
+			temp_station->carQueue = inQueue(temp_station->carQueue, temp_car);
+			return;
+		case 1:
+		{
+			char temp_name_station[256];
+			int temp = 0;
+			printf("Which station you want to search by name: \n");
+			fgets(temp_name_station, sizeof(temp_name_station), stdin);// takeing input from the user.
+			//fgets takes an input from the user but it includes \n , and we need to delete that \n
+			//from the string. so we use strcspn to locate the index of the \n in the string and replace it.
+			temp_name_station[strcspn(temp_name_station, "\n")] = 0;
+
+			//the func searches for the first occurrence of any of the specified
+			// characters and returna pointer to that position in the string.
+			//so if its != NULL than we found a number inside our name and its invlid.
+			while (strpbrk(temp_name_station, "0123456789") != NULL)
+			{
+				//there is no need to clear the buffer here, as long as the 
+				//user didnt input more than 256 characters. 
+				printf("Invalid input was given! \n");
+				printf("Enter which station you want to search for again: \n");
+				fgets(temp_name_station, sizeof(temp_name_station), stdin);
+				temp_name_station[strcspn(temp_name_station, "\n")] = 0;
+			}
+
+
+			Station* temp_station = searchStation(NAME, root_station, temp_name_station);
+			if (temp_station == NULL)
+			{
+				displayError(STATION_SEARCH_ERR);
+				return;
+			}
+
+			Port* temp_port = temp_station->portsList->head;
+			while (temp_port != NULL)
+			{
+				if (temp_port->portType == temp_car->portType && temp_port->status == 2)
+				{
+					assignCar2port(temp_car, temp_port);
+					return;
+				}
+				temp_port = temp_port->next;
+			}
+			printf("Couldnt find a corresponding port to the requested car,"
+				"queueing the car back in line! \n");
+			temp_station->carQueue = inQueue(temp_station->carQueue, temp_car);
+			flag = 0;
+			return;
+		}
+
+		default:
+			printf("The user didnt pick from the avilable options! \n");
+
+		}
+
+	}
+
+
+	//// by id
+	//if (choice == 0)
+	//{
+	//	printf("Which station you want to search for by id: \n");
+	//	while (scanf("%3d", &temp_id_station) != 1)//chaking if the user provided valid input.
+	//	{
+	//		displayError(USER_INPUT_ERROR);
+	//		while ((ch = getchar()) != '\n' && ch != EOF) {}// clearing the buffer.
+
+	//	}
+	//	while ((ch = getchar()) != '\n' && ch != EOF) {} // cleared the buffer.
+
+	//	Station* temp_station = searchStation(ID,root_station,&temp_id_station);
+	//	if (temp_station == NULL)
+	//	{
+	//		displayError(STATION_SEARCH_ERR);
+	//		return;
+	//	}
+
+	//	Port* temp_port = temp_station->portsList->head;
+	//	while (temp_port != NULL)
+	//	{
+	//		if (temp_port->portType == temp_car->portType && temp_port->status == 2)
+	//		{
+	//			assignCar2port(temp_car, temp_port);
+	//			return;
+	//		}
+	//		temp_port = temp_port->next;
+	//	}
+	//	printf("Couldnt find a corresponding port to the requested car,"
+	//		"queue the car back in line! \n");
+	//	temp_station->carQueue = inQueue(temp_station->carQueue, temp_car);
+	//	return;
+	//}
+
+	//by name
+	//else if (choice == 1)
+	//{
+	//	char buffer[256];// a buffer to be big enough to handle any name we throw at it.
+	//	int temp = 0;
+	//	printf("Which station you want to search by name: \n");
+	//	fgets(buffer, sizeof(buffer), stdin);// takeing input from the user.
+	//	
+	//	//the func searches for the first occurrence of any of the specified
+	//	// characters and returna pointer to that position in the string.
+	//	//so if its != NULL than we found a number inside our name and its invlid.
+	//	while (strpbrk(buffer,"0123456789") != NULL)
+	//	{
+	//		//there is no need to clear the buffer here, as long as the 
+	//		//user didnt input more than 256 characters. 
+	//		printf("Invalid input was given! \n");
+	//		printf("Enter which station you want to search for again: \n");
+	//		fgets(buffer, sizeof(buffer), stdin);
+	//	}
+	//	
+
+	//	Station* temp_station = searchStation(NAME, root_station, temp_name_station);
+	//	if (temp_station == NULL)
+	//	{
+	//		displayError(STATION_SEARCH_ERR);
+	//		return;
+	//	}
+
+	//	Port* temp_port = temp_station->portsList->head;
+	//	while (temp_port != NULL)
+	//	{
+	//		if (temp_port->portType == temp_car->portType && temp_port->status == 2)
+	//		{
+	//			assignCar2port(temp_car, temp_port);
+	//			return;
+	//		}
+	//		temp_port = temp_port->next;
+	//	}
+	//	printf("Couldnt find a corresponding port to the requested car,"
+	//		"queueint the car back in line! \n");
+	//	temp_station->carQueue = inQueue(temp_station->carQueue, temp_car);
+	//	return;
+
+	//}
+	//else 
+	//{
+	//	printf("The user didnt pick from the avilable options! \n");
+
+	//}
+}
